@@ -574,19 +574,32 @@ def principal():
                     b.grudar_em(paddle)
                 else:
                     b.atualizar(speed_factor)
+                    # ima (power-up G): puxa a bola em queda pro centro da raquete
+                    # em vez de so travar o resultado de um toque que ja ia acontecer.
+                    # deslocamento de velocidade FIXA (nao proporcional a distancia) -
+                    # um modelo proporcional parecia mais "fisico" mas competia com o
+                    # vx proprio da bola de forma instavel (passava do centro e oscilava
+                    # de um lado pro outro); com passo fixo e clamp pela distancia restante
+                    # e impossivel passar do centro, o que deixa o resultado previsivel
+                    if now < magnet_until and b.vy > 0 and b.y > paddle.y - MAGNET_PULL_RANGE:
+                        centro_raquete = paddle.x + paddle.width / 2
+                        dist = centro_raquete - b.x
+                        b.x += max(-MAGNET_PULL_SPEED, min(MAGNET_PULL_SPEED, dist))
 
-            # colisao com a raquete
+            # colisao com a raquete (com ima ativo, a raquete fica um pouco
+            # mais larga so pra efeito de deteccao de toque, compensando erro
+            # de posicionamento - e a parte que realmente "salva" a bola)
+            if now < magnet_until:
+                paddle_catch_rect = paddle.retangulo().inflate(MAGNET_CATCH_MARGIN * 2, 0)
+            else:
+                paddle_catch_rect = paddle.retangulo()
             for b in balls:
-                if not b.stuck and b.retangulo().colliderect(paddle.retangulo()) and b.vy > 0:
+                if not b.stuck and b.retangulo().colliderect(paddle_catch_rect) and b.vy > 0:
                     combo_contador = 0
-                    if now < magnet_until:
-                        b.stuck = True
-                        b.grudar_em(paddle)
-                    else:
-                        b.vy *= -1
-                        hit_pos = (b.x - paddle.x) / paddle.width - 0.5
-                        b.vx += hit_pos * 6
-                        b.vx = max(-9, min(9, b.vx))
+                    b.vy *= -1
+                    hit_pos = (b.x - paddle.x) / paddle.width - 0.5
+                    b.vx += hit_pos * 6
+                    b.vx = max(-9, min(9, b.vx))
                     audio.tocar_som("hit_paddle")
 
             # canhoes (power-up C): disparam projeteis das duas pontas da raquete
